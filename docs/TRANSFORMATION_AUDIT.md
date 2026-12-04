@@ -1,48 +1,48 @@
-# AURORA AI transformation — audit and implementation roadmap
+# AURORA AI — technical audit (Supabase-only edition)
 
-## Baseline
-The existing project is a single-page HTML/JavaScript frontend, a FastAPI backend, PostgreSQL-compatible persistence, server-side chat/model gateway, file/knowledge ingestion, model-provider configuration, Hugging Face Model Foundry jobs, and a gated feedback/evaluation/fine-tuning path. Preserve these foundations.
+## Original baseline
+The original repository used a single-page HTML/JavaScript frontend plus a Python/FastAPI service. That service contained account routes, a model gateway, knowledge ingestion, model-provider settings, Hugging Face fine-tuning submissions, chat/project sync and a gated feedback/evaluation path. The former Python backend and its hosting blueprint are intentionally not part of this edition.
 
-## Verified limitations
-- The frontend is concentrated in `index.html`; split it into maintainable modules only after regression coverage exists.
-- The inference gateway depends on configured external or self-hosted OpenAI-compatible endpoints; this is not yet a separately pre-trained AURORA foundation model.
-- Knowledge retrieval is currently lexical matching, not a semantic vector retrieval pipeline.
-- Model evolution has approval, holdout evaluation and activation gates, but it is not a continuously operating research laboratory.
-- Model Foundry submits Hugging Face jobs when valid credentials, datasets, model IDs and compute are configured; it does not mean training is available by default.
-- The current CORS wildcard default is too permissive for an authenticated application. Phase 1 changes this to an explicit origin allowlist.
+## Current Supabase-only implementation
+- `index.html` retains the existing AURORA interface and now uses the Supabase JavaScript client for persistent Auth sessions, email OTP verification, password recovery and Google OAuth.
+- `supabase/functions/aurora-api` provides authenticated model listing, OpenAI-compatible non-streaming and SSE chat completion, configured model fallback, project save/list, per-user chat/project sync, private file listing, feedback, research task submission and administrator review routes.
+- `supabase/migrations` creates Postgres tables, indexes, Row Level Security policies, a vector-ready chunk table and a private Storage bucket.
+- `supabase/functions/aurora-research-worker` generates one research question per scheduled invocation, optionally gathers public search evidence, produces an answer and a separate model critique, and stores a draft as `awaiting_review`.
+- `supabase/schedule-research.sql.example` provides a Cron + pg_net + Vault schedule. It is deliberately not activated until the project owner installs secrets and enables the required Supabase extensions.
 
-## Target architecture
-1. Web client: React + TypeScript + Vite, responsive ChatGPT-class workspace with original AURORA identity.
-2. API: FastAPI, versioned routes, PostgreSQL, migrations, Redis-backed rate limits and task queue.
-3. Intelligence gateway: provider registry, health probes, capability metadata, latency/cost tracking, retries, fallback and task-based routing.
-4. Knowledge: object storage, document parsers/OCR, chunking, embeddings, pgvector retrieval, source citations and per-user ACLs.
-5. Research workers: scheduled question discovery, source acquisition, multi-model answers, independent evaluation, contradiction detection and admin review.
-6. Model evolution: curated datasets, deduplication, immutable train/validation/holdout splits, reproducible fine-tuning, regression/safety evaluations, approval and rollback.
-7. Multimodal labs: separate image, audio and video pipelines with explicit provider/model status and compute budgets.
-8. Operations: admin console, audit logs, metrics, alerts, backups, secrets management, CI tests and staged deployments.
+## Honest limitations
+- The browser configuration is not filled in until the owner supplies their Supabase project URL and public anon/publishable key.
+- Actual chat responses require a configured OpenAI-compatible model endpoint. Supabase is the backend and secret store, not a foundation model provider.
+- Fallback attempts use only explicitly configured model IDs; automated health probing, latency/cost scoring and task-capability routing are future work.
+- The knowledge/document schema exists, but PDF/Office parsing, OCR, embeddings, vector search and citation retrieval are not yet implemented in this branch.
+- The research worker is a scheduled, model-assisted drafting loop, not autonomous scientific verification. Human approval is required.
+- Fine-tuning, AURORA-owned foundation models, independent image/video models, broad code execution and multimodal training need separate compute pipelines and are not included as functioning features.
+- Supabase Edge Functions run Deno/TypeScript. They cannot run the old Python service or perform GPU training.
 
-## Database domains
-Users/sessions/roles; conversations/messages/attachments; provider_models/probes/usage; knowledge_sources/chunks/embeddings; research_tasks/questions/runs/evidence/evaluations; feedback/reviewed_examples/dataset_versions; training_runs/model_versions/evaluation_results; audit_events and cost_records.
+## Supabase target architecture
+1. Static user interface on the existing GitHub Pages site.
+2. Supabase Auth for identities, sessions, OAuth and email flows.
+3. Supabase Postgres with RLS for messages, projects, research, feedback and metadata.
+4. Supabase Storage for private user uploads.
+5. Supabase Edge Functions for the authenticated gateway and scheduled research.
+6. Supabase Cron, pg_net and Vault for off-page background task invocation and protected secrets.
+7. A separately configured model inference endpoint, called only from Edge Functions; model credentials never enter browser code.
 
 ## Remove / upgrade / add
-- REMOVE: wildcard CORS defaults, unverified “online” claims, simulated training/GPU indicators, duplicate navigation and dead controls once confirmed.
-- UPGRADE: monolithic frontend, lexical retrieval, in-memory rate limiting, model routing/health checks, observability, authentication hardening and Foundry job lifecycle.
-- ADD: persistent research workers, model registry and evaluations, semantic retrieval, dataset governance, admin approval/rollback, multimodal job queues and cost controls.
+- REMOVE from this edition: the old Python/FastAPI deployment files, the previous hosting blueprint, permissive wildcard CORS fallback and any implication that model training/GPU activity is simulated as real.
+- UPGRADE: Auth/session handling, model chat gateway, streaming response transport, per-user persistence, secrets handling, deployment workflow and data access rules.
+- ADD: Supabase RLS data model, private Storage bucket, configured-model fallback, real scheduled question generation, evaluation drafts and admin review routes.
 
-## Phased delivery
-Phase 1: security and deployment baseline; exact CORS allowlist, secrets, health checks, CI and regression tests.
-Phase 2: split frontend into typed modules while preserving current workflows; responsive conversation UX, settings, attachments, streaming and error states.
-Phase 3: provider registry, real health probes, failover, capability routing and usage telemetry.
-Phase 4: document pipeline, embeddings, pgvector, citations and access-control tests.
-Phase 5: persistent scheduled research queue, multi-model review, source/evidence records and admin approvals.
-Phase 6: controlled fine-tuning with immutable datasets, independent holdout evaluation, safety gates and rollback.
-Phase 7: image/audio/video pipelines and AURORA-owned inference models as hardware and funding permit.
+## Remaining roadmap
+Phase 2: continue refining the original workspace and split the monolithic HTML into typed components with regression tests.
+Phase 3: provider registry, actual health probes, latency/cost telemetry, task routing and circuit breakers.
+Phase 4: document ingestion, OCR, embeddings, pgvector retrieval and citations.
+Phase 5: deeper scheduled research, evidence diversity, contradiction analysis, review queue and retention controls.
+Phase 6: reproducible fine-tuning jobs on separate GPU infrastructure, immutable datasets, holdout/safety evaluation and model rollback.
+Phase 7: independently served language, image, audio and video models as hardware and funding permit.
 
-## Reality and cost
-Knowledge acquisition/RAG is the least expensive route and can run on modest CPU infrastructure, though embedding and storage incur costs. Fine-tuning requires suitable GPUs or a paid hosted training service and careful evaluation. Training a competitive foundation model from scratch requires very large datasets, distributed GPU clusters, specialist staff and substantial ongoing capital; it is not a realistic near-term target for a small free-tier deployment. Independent image/video foundation models are even more compute- and data-intensive. Start by adapting open-weight models and serving them on rented or owned GPU infrastructure.
-
-## Deployment notes
-The current Render Blueprint uses a free web service and requires externally supplied database/model/email/Google credentials. Changing the Blueprint does not automatically guarantee existing service environment variables have changed; verify `AURORA_ALLOWED_ORIGINS` in Render after deploying this branch. The allowed origin is the origin only (no `/AURORA-AI-v2/` path).
+## Cost and hosting reality
+The Supabase Free plan can host the initial database, Auth, private Storage and Edge Functions within its published quotas, but has limits and may pause inactive projects. Model inference charges are separate and depend on the selected provider/model. Fine-tuning and independent model training require additional GPU infrastructure; they are not run by Supabase Edge Functions. See `TRANSFORMATION_ROADMAP.md` and `SECURITY_AND_DEPLOYMENT.md`.
 
 ## Verification status
-The Phase 1 Python source compiles successfully. No live production deployment or end-to-end authenticated browser test is claimed by this commit.
+The final frontend inline JavaScript passed Node syntax checking. Both Edge Function files loaded under Node's TypeScript type-stripping mode with a minimal Deno stub, verifying their syntax and module initialization. The archive passed ZIP integrity checks. No Supabase project, Auth email delivery, Google OAuth, database migration, real model endpoint or Cron task has been deployed or end-to-end tested because the owner's project credentials are not yet configured.

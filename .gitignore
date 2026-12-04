@@ -1,0 +1,7 @@
+supabase/.temp/
+supabase/functions/.env
+.env
+.env.*
+!.env.example
+*.zip
+.DS_Store

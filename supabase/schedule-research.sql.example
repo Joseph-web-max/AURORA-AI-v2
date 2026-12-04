@@ -1,0 +1,11 @@
+-- Enable pg_cron, pg_net and Vault. Run after deploying worker and setting AURORA_CRON_SECRET.
+select vault.create_secret('https://YOUR_PROJECT_REF.supabase.co','aurora_project_url');
+select vault.create_secret('REPLACE_WITH_THE_SAME_32_PLUS_CHARACTER_AURORA_CRON_SECRET','aurora_cron_secret');
+select cron.schedule('aurora-research-every-12-hours','0 */12 * * *',$$
+ select net.http_post(
+  url := (select decrypted_secret from vault.decrypted_secrets where name='aurora_project_url') || '/functions/v1/aurora-research-worker',
+  headers := jsonb_build_object('Content-Type','application/json','x-aurora-cron-key',(select decrypted_secret from vault.decrypted_secrets where name='aurora_cron_secret')),
+  body := '{}'::jsonb
+ );
+$$);
+-- Inspect cron.job_run_details and Edge Function logs.

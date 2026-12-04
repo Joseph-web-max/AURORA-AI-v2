@@ -1,0 +1,10 @@
+project_id = "aurora-ai"
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+[functions.aurora-api]
+verify_jwt = false
+[functions.aurora-research-worker]
+verify_jwt = false
