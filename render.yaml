@@ -20,7 +20,7 @@ services:
       - key: AURORA_MODEL_NAME
         sync: false
       - key: AURORA_ALLOWED_ORIGINS
-        value: "*"
+        value: "https://joseph-web-max.github.io"
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT

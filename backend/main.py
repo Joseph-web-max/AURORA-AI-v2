@@ -70,14 +70,19 @@ engine = create_engine(DATABASE_URL, **engine_kwargs)
 
 app = FastAPI(title=APP_NAME, version="0.3.0")
 
+# Cross-origin access is an explicit deployment setting. Never fall back to a
+# wildcard: this API handles authenticated user data and provider credentials.
 allowed_origins = [
-    origin.strip()
-    for origin in os.getenv("AURORA_ALLOWED_ORIGINS", "*").split(",")
-    if origin.strip()
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "AURORA_ALLOWED_ORIGINS",
+        "https://joseph-web-max.github.io",
+    ).split(",")
+    if origin.strip() and origin.strip() != "*"
 ]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins or ["*"],
+    allow_origins=allowed_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
